@@ -30,8 +30,10 @@ self.addEventListener('fetch', e => {
     e.waitUntil(net.then(() => saving).catch(() => {}));
     try {
       // the page itself: if the network hasn't answered in 3 seconds, open the kept copy (an update is offered once it's running)
-      if (page && !u.searchParams.has('u')) { const first = await Promise.race([net, new Promise(ok => setTimeout(ok, 3000, null))]); if (first) return first; net.catch(() => {}); return (await kept()) || await net; }
-      return await net;
+      if (page && !u.searchParams.has('u')) { const first = await Promise.race([net, new Promise(ok => setTimeout(ok, 3000, null))]); if (first) return first.status < 500 ? first : (await kept()) || first;
+        // (the late answer is only wanted for its copy: its own body is dropped, not held in memory)
+        const k = await kept(); if (!k) return await net; net.then(res => res.body?.cancel()).catch(() => {}); return k; }
+      const res = await net; return res.status < 500 ? res : (await kept()) || res;
     } catch (err) { return (await kept()) || Response.error(); }
   })());
 });
